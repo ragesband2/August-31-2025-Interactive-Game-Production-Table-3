@@ -1,0 +1,286 @@
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Game Production</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #121212;
+            color: white;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            max-width: 800px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #fff;
+            margin-bottom: 30px;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .game-table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 0 auto;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.1);
+        }
+
+        .game-table td {
+            width: 60px;
+            height: 60px;
+            border: 1px solid #333;
+            text-align: center;
+            vertical-align: middle;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+            background-color: #1a1a1a;
+        }
+
+        .game-table td:hover {
+            background-color: #2a2a2a;
+            transform: scale(1.05);
+        }
+
+        .number-text {
+            font-size: 18px;
+            font-weight: bold;
+            z-index: 2;
+            position: relative;
+        }
+
+        .image-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+            z-index: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .image-container img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+        }
+
+        .glow-effect {
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0;
+            transition: all 0.5s ease;
+            z-index: 0;
+        }
+
+        .clicked {
+            animation: colorShift 2s infinite alternate ease-in-out;
+        }
+
+        @keyframes colorShift {
+            0% { filter: hue-rotate(0deg) saturate(1); }
+            25% { filter: hue-rotate(90deg) saturate(1.5); }
+            50% { filter: hue-rotate(180deg) saturate(2); }
+            75% { filter: hue-rotate(270deg) saturate(1.5); }
+            100% { filter: hue-rotate(360deg) saturate(1); }
+        }
+
+        .show-image {
+            opacity: 1 !important;
+        }
+
+        .show-glow {
+            opacity: 1 !important;
+            animation: pulseGlow 2s infinite alternate ease-in-out;
+        }
+
+        @keyframes pulseGlow {
+            0% { transform: scale(0.8); opacity: 0.7; }
+            100% { transform: scale(1.2); opacity: 1; }
+        }
+
+        .controls {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        button {
+            background-color: #444;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            margin: 0 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #666;
+        }
+
+        .status {
+            text-align: center;
+            margin-top: 15px;
+            font-size: 16px;
+            color: #ccc;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>Interactive Game Production</h1>
+        
+        <table class="game-table" id="gameTable"></table>
+        
+        <div class="controls">
+            <button onclick="resetGame()">Reset Game</button>
+            <button onclick="toggleSound()">Toggle Sound</button>
+        </div>
+        
+        <div class="status" id="status">Click any number to start!</div>
+    </div>
+
+    <script>
+        let soundEnabled = true;
+        const synth = window.speechSynthesis;
+        
+        // Initialize the game
+        function initGame() {
+            const table = document.getElementById('gameTable');
+            table.innerHTML = '';
+            
+            // Create 10x10 grid
+            for (let i = 1; i <= 100; i++) {
+                const row = Math.ceil(i / 10);
+                const col = i % 10 || 10;
+                
+                const cell = document.createElement('td');
+                cell.dataset.number = i;
+                cell.dataset.clicked = 'false';
+                
+                const numberText = document.createElement('span');
+                numberText.className = 'number-text';
+                numberText.textContent = i;
+                cell.appendChild(numberText);
+                
+                const imageContainer = document.createElement('div');
+                imageContainer.className = 'image-container';
+                
+                const img = document.createElement('img');
+                img.src = `https://picsum.photos/seed/${i}/300/200.jpg`;
+                img.alt = `Image for ${i}`;
+                imageContainer.appendChild(img);
+                cell.appendChild(imageContainer);
+                
+                const glowEffect = document.createElement('div');
+                glowEffect.className = 'glow-effect';
+                cell.appendChild(glowEffect);
+                
+                cell.addEventListener('click', () => handleCellClick(cell));
+                
+                if (col === 1) {
+                    const tr = document.createElement('tr');
+                    table.appendChild(tr);
+                    tr.appendChild(cell);
+                } else {
+                    table.lastChild.appendChild(cell);
+                }
+            }
+        }
+        
+        // Handle cell click
+        function handleCellClick(cell) {
+            const clicked = cell.dataset.clicked === 'true';
+            const number = cell.dataset.number;
+            
+            if (!clicked) {
+                // First click - show image
+                cell.querySelector('.image-container').classList.add('show-image');
+                cell.classList.add('clicked');
+                cell.dataset.clicked = 'true';
+                
+                speak(`Number ${number} activated!`);
+                updateStatus(`Number ${number} has been activated! Click again to see special effects.`);
+            } else {
+                // Second click - apply full effects
+                cell.querySelector('.glow-effect').classList.add('show-glow');
+                
+                setTimeout(() => {
+                    cell.querySelector('.glow-effect').classList.remove('show-glow');
+                }, 6000);
+                
+                speak(`Special effects applied to number ${number}!`);
+                updateStatus(`Special effects active for number ${number}. Click other numbers to continue!`);
+            }
+        }
+        
+        // Reset the game
+        function resetGame() {
+            const cells = document.querySelectorAll('#gameTable td');
+            cells.forEach(cell => {
+                cell.dataset.clicked = 'false';
+                cell.querySelector('.image-container').classList.remove('show-image');
+                cell.classList.remove('clicked');
+                cell.querySelector('.glow-effect').classList.remove('show-glow');
+            });
+            updateStatus('Game reset! Click any number to start.');
+        }
+        
+        // Toggle sound
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            updateStatus(soundEnabled ? 'Sound enabled' : 'Sound disabled');
+        }
+        
+        // Speak using AI voice
+        function speak(text) {
+            if (!soundEnabled) return;
+            
+            // Cancel previous speech
+            synth.cancel();
+            
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'en-US';
+            utterance.rate = 1.0;
+            utterance.pitch = 1.0;
+            
+            // Try different voices
+            const voices = synth.getVoices();
+            if (voices.length > 0) {
+                utterance.voice = voices[0]; // Use first available voice
+            }
+            
+            synth.speak(utterance);
+        }
+        
+        // Update status message
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+        }
+        
+        // Initialize the game when page loads
+        window.onload = initGame;
+    </script>
+</body>
+</html>
